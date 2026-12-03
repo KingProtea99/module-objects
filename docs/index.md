@@ -6,6 +6,21 @@ Small pieces most action games need: **trigger volumes** (who is inside this box
 - State: `objects::Trigger`, `objects::Effects`, `objects::ItemSpawn`; static data: `objects::Path`, `objects::Timer`
 - Simulation: `sim/Objects.h`
 
+## Designer surface
+
+Systems `objects.itemSpawn`, `objects.trigger`, `objects.timer` (paths and rule effects are not systems yet). Registered for module composition (engine docs/MODULES.md "Registered systems"); the engine does not run composition yet, so today a programmer still connects the module as below.
+
+| | |
+|---|---|
+| Attaches to | any object |
+| Numbers | `respawn` for item spawns (`objects::ItemSpawnTuning`) |
+| Rows | rule rows (the game declares the row type) |
+| Scene objects | the game declares them |
+| Events | item: `taken`, `available`; zone: `enter`, `inside`, `exit`; timer: `started`, `ended` |
+| Actions | item: `take`, `reset` |
+| UI bindings | none |
+| Rule conditions and effects | `Enter`, `Inside`, `Exit`, `Timer` rows |
+
 ## Adding
 
 ```
@@ -105,5 +120,8 @@ Then apply each kind where it belongs, such as `speed *= objects::product(p.effe
 
 ## Version history
 
+- 0.3.0: registered systems and `ItemSpawnTuning` (needs an engine with `mealkit/core/SystemRegistry.h`)
 - 0.2.0: timers, rule rows (`RuleWhen`, `Effects`, `runZoneRule`, `runTimerRule`, `product`/`sum`/`has`)
 - 0.1.0: first version
+
+In a composed game, `objects.trigger` and `objects.timer` events drive `tables/flow.table` rows instead of the helpers above (engine `docs/MODULES.md` "Flow rows").

@@ -14,6 +14,6 @@ foreach(h IN LISTS module_headers)
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/inc/objects/${rel}" CONTENT "#include \"${h}\"\n" @ONLY)
 endforeach()
 
-add_executable(objects_tests ObjectsTests.cpp)
+add_executable(objects_tests ObjectsTests.cpp "${module_dir}/sim/ObjectsSystem.cpp")
 target_link_libraries(objects_tests PRIVATE mealkit_core)
 target_include_directories(objects_tests PRIVATE "${CMAKE_BINARY_DIR}/inc")

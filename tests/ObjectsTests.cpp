@@ -2,6 +2,7 @@
 #include "objects/sim/Objects.h"
 
 #include "mealkit/core/Hash.h"
+#include "mealkit/core/SystemRegistry.h"
 
 #include <cstdio>
 
@@ -179,6 +180,49 @@ int main() {
     mealkit::reflect::hashStruct(mealkit::reflect::typeOf<objects::Trigger>(), &a, ha);
     mealkit::reflect::hashStruct(mealkit::reflect::typeOf<objects::Trigger>(), &b, hb);
     CHECK(ha.value != hb.value);
+
+    // Registered systems: zone events (slot = zone, other = who), item and timer events
+    {
+        namespace sys = mealkit::systems;
+        const sys::Info* zone = sys::find("objects.trigger");
+        const sys::Info* item = sys::find("objects.itemSpawn");
+        const sys::Info* timer = sys::find("objects.timer");
+        CHECK(zone && item && timer);
+        std::vector<sys::Event> events;
+        sys::Context ctx;
+        ctx.events = &events;
+        const mealkit::u8 live[1] = {1};
+
+        objects::Trigger area;
+        const u32 who[1] = {3};
+        Vec3 at[1] = {{0, 0, 0}};
+        ctx.pointSlots = who;
+        ctx.points = at;
+        ctx.pointCount = 1;
+        zone->step(ctx, &area, live, 1);
+        CHECK(events.size() == 2 && events[0].event == 0 && events[0].other == 3 && events[1].event == 1);
+        at[0] = {9, 0, 0};
+        events.clear();
+        zone->step(ctx, &area, live, 1);
+        CHECK(events.size() == 1 && events[0].event == 2);
+
+        objects::ItemSpawnTuning tuning;
+        tuning.respawn.value = 5;
+        ctx.tuning = &tuning;
+        ctx.tick = 10;
+        objects::ItemSpawn box;
+        events.clear();
+        CHECK(item->act(ctx, &box, 0, 0, 0.0f));
+        for (ctx.tick = 11; ctx.tick <= 20; ++ctx.tick) item->step(ctx, &box, live, 1);
+        CHECK(events.size() == 2 && events[0].event == 0 && events[1].event == 1);
+
+        objects::Timer on;
+        on.onTicks.value = 2;
+        on.startTick.value = 1;
+        events.clear();
+        for (ctx.tick = 0; ctx.tick <= 5; ++ctx.tick) timer->step(ctx, &on, live, 1);
+        CHECK(events.size() == 2 && events[0].event == 0 && events[1].event == 1);
+    }
 
     std::printf(g_failed ? "objects tests: %d failed\n" : "objects tests: all passed\n", g_failed);
     return g_failed ? 1 : 0;

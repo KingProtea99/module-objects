@@ -277,6 +277,11 @@ MEALKIT_STRUCT(ItemSpawn) {
     MEALKIT_FIELD(u32, taken, 0, "Times taken");
 };
 
+// Designer numbers for the registered system "objects.itemSpawn" (sim/ObjectsSystem.cpp)
+MEALKIT_STRUCT(ItemSpawnTuning) {
+    MEALKIT_FIELD(mealkit::Ticks, respawn, mealkit::Ticks::seconds(10.0f), "Comes back after (s)");
+};
+
 inline bool available(const ItemSpawn& s, u32 tick) { return s.respawn.ready(tick); }
 
 // If the item is there, takes it (starts the respawn wait) and returns true

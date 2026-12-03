@@ -42,6 +42,8 @@ void stepTriggers(Context& c, Components<Trigger> all) {
     });
 }
 
+mealkit::u64 insideOf(const Trigger& t) { return t.inside; }
+
 enum TimerEvent : u32 { kStarted, kEnded };
 
 void stepTimers(Context& c, Components<Timer> all) {
@@ -67,6 +69,7 @@ MEALKIT_SYSTEM(objectsTrigger, "objects.trigger") {
     system.component<Trigger>();
     system.events = {"enter", "inside", "exit"};
     system.onStep<Trigger, &stepTriggers>();
+    system.onMembers<Trigger, &insideOf>();
 }
 
 MEALKIT_SYSTEM(objectsTimer, "objects.timer") {

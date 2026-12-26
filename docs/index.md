@@ -2,7 +2,7 @@
 
 Small pieces most action games need: **trigger volumes** (who is inside this box or sphere), **path platforms** (where a moving platform is at a given tick), **timers** (is it on at this tick), **rule rows** (a designer combines a condition and an effect in a table, such as "player inside → speed x0.5") and **item spawn points** (is the item there, when does it come back).
 
-- Version 0.5.0, engine 0.9, no required modules (no physics)
+- Version 0.5.1, engine 0.9, no required modules (no physics)
 - State: `objects::Trigger`, `objects::Effects`, `objects::ItemSpawn`; static data: `objects::Path`, `objects::Timer`
 - Simulation: `sim/Objects.h`
 
@@ -126,6 +126,7 @@ Then apply each kind where it belongs, such as `speed *= objects::product(p.effe
 
 ## Version history
 
+- 0.5.1: short summary, features, Korean text, cover and demo clip for the registry site
 - 0.5.0: demo in the editor (`editor/`)
 - 0.3.0: registered systems and `ItemSpawnTuning` (needs an engine with `mealkit/core/SystemRegistry.h`)
 - 0.2.0: timers, rule rows (`RuleWhen`, `Effects`, `runZoneRule`, `runTimerRule`, `product`/`sum`/`has`)

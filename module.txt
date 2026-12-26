@@ -1,12 +1,14 @@
 # MealKit source module (docs/MODULES.md in the engine). Read by the engine build and tools\module.ps1.
 @format module 1
 name objects
-version 0.5.0
+version 0.5.1
 engine 0.9
 title Basic objects
 summary Trigger zones, moving platforms, timers and item spawns
 category world
 features Zones that apply effects | Platforms along a path | Items that come back | Rules set in table rows
+summary.ko 트리거 영역, 움직이는 발판, 타이머, 아이템 생성
+features.ko 효과를 주는 영역 | 경로를 따라 움직이는 발판 | 다시 나타나는 아이템 | 테이블로 정하는 규칙
 tags gameplay
 icon gameplay
 requires

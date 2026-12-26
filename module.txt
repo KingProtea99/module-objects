@@ -4,7 +4,9 @@ name objects
 version 0.5.0
 engine 0.9
 title Basic objects
-summary Trigger volumes, path platforms, timers, rule rows with active effects and item spawn points, deterministic and physics-free
+summary Trigger zones, moving platforms, timers and item spawns
+category world
+features Zones that apply effects | Platforms along a path | Items that come back | Rules set in table rows
 tags gameplay
 icon gameplay
 requires

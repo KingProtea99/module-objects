@@ -224,6 +224,52 @@ int main() {
         CHECK(events.size() == 2 && events[0].event == 0 && events[1].event == 1);
     }
 
+    { // Platforms: 3 m at 1 m/s, which no tick rate divides evenly in all cases, is exact after every second
+        const u32 rate = mealkit::Ticks::seconds(1.0f).value;
+        objects::Platform p;
+        p.length = 3000, p.speed = 1000, p.wait.value = 10;
+        u32 tick = 0;
+        const auto run = [&](u32 ticks) {
+            u32 arrived = 0;
+            for (u32 i = 0; i < ticks; ++i) arrived += objects::update(p, ++tick).arrived;
+            return arrived;
+        };
+        CHECK(run(rate) == 0 && p.distance == 1000);
+        CHECK(run(rate * 2) == 1 && p.distance == 3000 && p.resting && p.back);
+        CHECK(run(9) == 0 && p.distance == 3000);
+        CHECK(objects::update(p, ++tick).left && p.distance < 3000);
+        CHECK(run(rate * 3 - 1) == 1 && p.distance == 0 && !p.back);
+
+        p = {}; // without a wait it keeps going, there and back, for an hour with no drift
+        p.length = 3000, p.speed = 1700;
+        run(rate * 60 * 60);
+        CHECK(p.distance == 0); // 6120 m = 1020 times there and back
+
+        p = {}; // around a closed line, both ways
+        p.mode = objects::PathMode::Loop, p.closed = true, p.length = 2500, p.speed = 1000;
+        CHECK(run(rate * 6) == 2 && p.distance == 1000);
+        objects::turn(p);
+        CHECK(run(rate * 2) == 1 && p.distance == 1500 && p.back);
+
+        p = {}; // a lift: stands until told, one trip each time
+        p.mode = objects::PathMode::Once, p.length = 2000, p.speed = 2000, p.stopped = true;
+        CHECK(run(rate * 5) == 0 && p.distance == 0);
+        CHECK(objects::go(p) && !objects::go(p) && run(rate * 5) == 1 && p.distance == 2000 && p.stopped);
+        CHECK(objects::go(p) && run(rate / 2) == 0 && p.distance > 900 && p.distance < 1100 && objects::stop(p) && run(rate) == 0);
+        CHECK(objects::go(p) && run(rate) == 1 && p.distance == 0);
+
+        namespace sys = mealkit::systems;
+        const sys::Info* platform = sys::find("objects.platform");
+        CHECK(platform);
+        std::vector<sys::Event> events;
+        sys::Context ctx;
+        ctx.events = &events;
+        const mealkit::u8 live[1] = {1};
+        CHECK(platform->act(ctx, &p, 0, 0, 0.0f) && !platform->act(ctx, &p, 0, 0, 0.0f));
+        for (u32 i = 0; i < rate * 2; ++i) ctx.tick = ++tick, platform->step(ctx, &p, live, 1);
+        CHECK(events.size() == 2 && events[0].event == 1 && events[1].event == 0);
+    }
+
     std::printf(g_failed ? "objects tests: %d failed\n" : "objects tests: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

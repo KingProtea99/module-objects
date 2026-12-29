@@ -116,6 +116,88 @@ inline Vec3 positionAt(const Path& p, u32 tick) {
 // Movement over one tick (for a kinematic body's velocity: divide by the tick length in the game)
 inline Vec3 stepDelta(const Path& p, u32 tick) { return positionAt(p, tick + 1) - positionAt(p, tick); }
 
+// ---------------------------------------------------------------- Platforms that can be told to go and stop
+
+// A platform (lift, train, saw) that travels a line of known length: a scene `path` object, whose distances are whole millimeters
+// (scene::readPath and pathPoint), or anything else the game can turn a distance into a position with. Unlike Path above it can wait, stop,
+// go on and turn around, so where it is, is state. All of it is whole numbers: the same on every machine however long it runs.
+// Setup fields are filled once at match start; Once is a lift, which go() sends to the other end each time.
+MEALKIT_STRUCT(Platform) {
+    MEALKIT_FIELD(PathMode, mode, PathMode::PingPong, "Mode (Loop on an open line goes there and back)");
+    MEALKIT_FIELD(bool, closed, false, "The line's end is its start");
+    MEALKIT_FIELD(u32, length, 0, "Length (mm)");
+    MEALKIT_FIELD(u32, speed, 2000, "Speed (mm/s)");
+    MEALKIT_FIELD(mealkit::Ticks, wait, {}, "Wait at an end (s)");
+    MEALKIT_FIELD(bool, stopped, false, "Stopped until told to go");
+    MEALKIT_FIELD(bool, back, false, "On the way back");
+    MEALKIT_FIELD(bool, resting, false, "Waiting at an end");
+    MEALKIT_FIELD(u32, distance, 0, "Distance from the line's start (mm)");
+    MEALKIT_FIELD(u32, rest, 0, "Movement not made yet (mm times the tick rate)");
+    MEALKIT_FIELD(mealkit::sim::TickTimer, leaves, {}, "Leaves the end at");
+};
+
+struct PlatformChange {
+    bool left = false;    // set off from an end
+    bool arrived = false; // reached an end (the start again, on a closed line)
+};
+
+inline bool moving(const Platform& p) { return !p.stopped && !p.resting && p.length > 0 && p.speed > 0; }
+
+// One tick. Read `distance` afterwards; the body's velocity is the way to the new position divided by the tick length.
+inline PlatformChange update(Platform& p, u32 tick) {
+    PlatformChange change;
+    if (p.stopped || p.length == 0 || p.speed == 0) return change;
+    if (p.resting) {
+        if (!p.leaves.ready(tick)) return change;
+        p.resting = false;
+        change.left = true;
+    }
+    const u32 rate = mealkit::Ticks::seconds(1.0f).value;
+    p.rest += p.speed;
+    const u32 move = p.rest / rate;
+    p.rest %= rate;
+    if (p.closed && p.back && p.distance == 0) p.distance = p.length; // the same point, seen from the other side
+    const u32 left = p.back ? p.distance : p.length - p.distance;
+    if (move < left) {
+        p.distance = p.back ? p.distance - move : p.distance + move;
+        return change;
+    }
+    change.arrived = true;
+    const bool around = p.mode == PathMode::Loop && p.closed;
+    u32 over = move - left; // carried on only by a platform that doesn't stop here
+    if (p.wait.value || p.mode == PathMode::Once || over >= p.length) over = 0;
+    if (p.closed) p.distance = 0;
+    else p.distance = p.back ? 0 : p.length;
+    if (!around && !(p.mode == PathMode::Once && p.closed)) p.back = !p.back;
+    if (over) p.distance = p.back ? (p.distance ? p.distance : p.length) - over : p.distance + over;
+    if (p.mode == PathMode::Once) p.stopped = true, p.rest = 0;
+    if (p.stopped || p.wait.value) {
+        p.resting = true;
+        p.leaves.start(tick, p.stopped ? 0 : p.wait.value);
+    }
+    return change;
+}
+
+// Sets a stopped platform going again. A Once platform at an end goes to the other one
+inline bool go(Platform& p) {
+    if (!p.stopped) return false;
+    p.stopped = false;
+    return true;
+}
+
+inline bool stop(Platform& p) {
+    if (p.stopped) return false;
+    p.stopped = true;
+    return true;
+}
+
+// Turns around where it is, and goes. At an end it already faces the other way, so it only sets off
+inline void turn(Platform& p) {
+    if (!p.resting) p.back = !p.back;
+    p.resting = false;
+    p.stopped = false;
+}
+
 // ---------------------------------------------------------------- Timers
 
 // Repeating on/off timer: off until startTick, then on for onTicks at the start of every period (period 0 = on once, from startTick).

@@ -1,9 +1,9 @@
 # Basic objects
 
-Small pieces most action games need: **trigger volumes** (who is inside this box or sphere), **path platforms** (where a moving platform is at a given tick), **timers** (is it on at this tick), **rule rows** (a designer combines a condition and an effect in a table, such as "player inside → speed x0.5") and **item spawn points** (is the item there, when does it come back).
+Small pieces most action games need: **trigger volumes** (who is inside this box or sphere), **platforms** (lifts and trains that follow a line, wait, stop and turn around; or simply where one is at a given tick), **timers** (is it on at this tick), **rule rows** (a designer combines a condition and an effect in a table, such as "player inside → speed x0.5") and **item spawn points** (is the item there, when does it come back).
 
-- Version 0.5.1, engine 0.9, no required modules (no physics)
-- State: `objects::Trigger`, `objects::Effects`, `objects::ItemSpawn`; static data: `objects::Path`, `objects::Timer`
+- Version 0.6.0, engine 0.9, no required modules (no physics)
+- State: `objects::Trigger`, `objects::Platform`, `objects::Effects`, `objects::ItemSpawn`; static data: `objects::Path`, `objects::Timer`
 - Simulation: `sim/Objects.h`
 
 ## In the editor
@@ -14,16 +14,16 @@ Small pieces most action games need: **trigger volumes** (who is inside this box
 
 ## Designer surface
 
-Systems `objects.itemSpawn`, `objects.trigger`, `objects.timer` (paths and rule effects are not systems yet). Registered for module composition (engine docs/MODULES.md "Registered systems"); the engine does not run composition yet, so today a programmer still connects the module as below.
+Systems `objects.itemSpawn`, `objects.trigger`, `objects.timer`, `objects.platform` for module composition (engine docs/MODULES.md "Composition"). Rule effects are not a system.
 
 | | |
 |---|---|
 | Attaches to | any object |
 | Numbers | `respawn` for item spawns (`objects::ItemSpawnTuning`) |
 | Rows | rule rows (the game declares the row type) |
-| Scene objects | the game declares them |
-| Events | item: `taken`, `available`; zone: `enter`, `inside`, `exit`; timer: `started`, `ended` |
-| Actions | item: `take`, `reset` |
+| Scene objects | the game declares them, and fills their part with `MEALKIT_SCENE_PART` |
+| Events | item: `taken`, `available`; zone: `enter`, `inside`, `exit`; timer: `started`, `ended`; platform: `arrived`, `left` |
+| Actions | item: `take`, `reset`; platform: `go`, `stop`, `turn` |
 | UI bindings | none |
 | Rule conditions and effects | `Enter`, `Inside`, `Exit`, `Timer` rows |
 
@@ -57,7 +57,21 @@ objects::forEachBit(c.entered, [&](u32 slot) { scoreGoal(slot); });
 
 A slot you stop passing in (a pawn that died) is reported as exited.
 
-**Path platforms.** Fill a `Path` from a scene object (up to 8 points, a whole number of ticks per leg, `Loop`, `PingPong` or `Once`). Each tick, move your kinematic body to `positionAt(path, tick)`; `stepDelta` gives the movement over one tick for its velocity. Convert seconds with `mealkit::Ticks` when reading the object.
+**Platforms that follow a scene path.** An `objects::Platform` travels a line of `length` millimeters at `speed` mm/s, waits `wait` at each end, and can be told to `go`, `stop` and `turn`. `PingPong` goes there and back, `Loop` around a closed line, and `Once` is a lift: each `go` sends it to the other end. The module doesn't know your scene or physics, so the game turns `distance` into a position and moves a kinematic body, before the characters move:
+
+```cpp
+// source/sim/MoverPart.cpp: a scene object with `path`, `speed`, `wait`, `mode` fields becomes the part
+MEALKIT_SCENE_PART(mover, Mover, "objects.platform", objects::Platform) { ... }
+
+// every tick
+const objects::Platform* p = parts.find<objects::Platform>("Mover", slot, "objects.platform");
+const Vec3 target = mealkit::scene::pathPoint(path, p->distance);
+physics.setLinearVelocity(body, (target - physics.position(body)) / dt);
+```
+
+Set the velocity rather than the position, so the physics pushes what is in the way. To carry characters (sim module 0.8.0 or newer), ask `mealkit::sim::standsOn` which platform a character is on before you move it, and pass the platform's velocity on in `MoveIntent::rides` and `ride`: every movement mode then travels along without slipping. The sandbox sample's `sim/Platforms.cpp` and `sim/Pawns.cpp` do exactly this. In `tables/flow.table` a zone can call a lift that has the tag `lift` in the scene: `when objects.trigger.enter`, `run objects.platform.go`, `to lift` (engine 0.9.74 or newer).
+
+**Platforms that never stop.** Fill a `Path` from a scene object (up to 8 points, a whole number of ticks per leg, `Loop`, `PingPong` or `Once`). Each tick, move your kinematic body to `positionAt(path, tick)`; `stepDelta` gives the movement over one tick for its velocity. Convert seconds with `mealkit::Ticks` when reading the object.
 
 **Timers.** A `Timer` is on for `onTicks` at the start of every `period` from `startTick` (`period` 0 = once). `timerOn(timer, tick)` and `timerEdge(timer, tick)` (`Started`, `Ended`, `None`) are pure functions of the tick, so there is no state to keep.
 
@@ -126,6 +140,7 @@ Then apply each kind where it belongs, such as `speed *= objects::product(p.effe
 
 ## Version history
 
+- 0.6.0: `Platform` and the system `objects.platform`: platforms and lifts that follow a scene path, wait, stop, go and turn around
 - 0.5.1: short summary, features, Korean text, cover and demo clip for the registry site
 - 0.5.0: demo in the editor (`editor/`)
 - 0.3.0: registered systems and `ItemSpawnTuning` (needs an engine with `mealkit/core/SystemRegistry.h`)
